@@ -66,14 +66,23 @@ local function matchProfile()
 end
 
 local function applyLayout(profile, screens)
-  for _, win in ipairs(hs.window.visibleWindows()) do
+  local windows = hs.window.visibleWindows()
+  local moved = 0
+  for _, win in ipairs(windows) do
     local app = win:application()
     -- macOS のフルスクリーンは専用の Space にあり、解除と移動を待つ処理が不安定なため触らない
     if win:isStandard() and app and not win:isFullScreen() then
       local rule = profile.rules[app:bundleID()] or profile.default
       win:moveToScreen(screens[rule.screen], false, true)
       if UNITS[rule.mode] then win:moveToUnit(UNITS[rule.mode]) end
+      moved = moved + 1
     end
+  end
+
+  -- アクセシビリティ許可が効いていないと、ウィンドウはあっても全部 frame 0 / isStandard=false になり、
+  -- 何も動かさずに終わる。権限の表示は有効のままのことがあるので、ここで気づけるようにする
+  if #windows > 0 and moved == 0 then
+    log.w(string.format("ウィンドウ %d 個のうち配置対象が 0 個。アクセシビリティ許可を登録し直す必要があるかもしれません", #windows))
   end
 
   if profile.focus then
