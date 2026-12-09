@@ -89,6 +89,9 @@ source ~/.config/zsh/cmux-workspace-color.zsh
 # cmux サイドバーに現在の git ブランチをピル表示 (chpwd/precmd 連動)
 source ~/.config/zsh/cmux-workspace-branch.zsh
 
+# docker compose 環境の同時起動数を Claude Code のセッションと共有して制限する (dlease run / status / release)
+source ~/.config/zsh/docker-lease.zsh
+
 # takumi guard: pip / uv のパッケージ取得をセキュアプロキシ経由に固定 (悪性パッケージ対策)
 # https://shisho.dev/docs/ja/t/guard/quickstart/pypi
 export PIP_INDEX_URL=https://pypi.flatt.tech/simple/
