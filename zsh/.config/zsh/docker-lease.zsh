@@ -11,7 +11,7 @@
 #
 # 上限の変更 (git config):
 #   git config --global docker-lease.globalLimit 2   全体の上限
-#   git config docker-lease.projectLimit 1           案件の上限 (案件のリポジトリ内で実行。未設定なら全体の上限と同じ)
+#   git config docker-lease.projectLimit 2           案件の上限 (案件のリポジトリ内で実行。既定 1。global で全体の上限と同じ)
 
 dlease() {
     python3 ~/.claude/hooks/docker_lease.py "$@"

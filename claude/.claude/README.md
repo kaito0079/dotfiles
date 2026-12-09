@@ -76,7 +76,7 @@ exit 0 し、失敗しても Claude Code の動作を絶対にブロックしな
 | `cmux_preview.py` | Stop (差分) / mod `md-links` のボタンから呼び出し (markdown) | 右のプレビューペインにタブを積む (下記参照) | `$CMUX_WORKSPACE_ID` と `cmux` CLI がある。差分は git repo 内かつ `cmux enable-browser` 済み |
 | `aw_insights_notice.py` | SessionStart | 新しい繰り返し作業の分析レポート (`~/.local/share/aw-insights/report-*.md`) があれば、セッションの開始時に知らせる。レポートごとに 1 回だけで、同時に起動したセッションのうち 1 つだけが知らせる (`.noticed/` に印) | レポートがある |
 | `session_end_transcript_mirror.py` | Stop | git worktree で作業中のセッションのトランスクリプトを main worktree の project dir (`~/.claude/projects/<encoded-path>/`) にミラーする。worktree 横断でセッション履歴を一覧できるようにするため | git repo 内かつ main worktree 以外 |
-| `docker_lease.py` | PreToolUse(Bash) / Stop (asyncRewake) / UserPromptSubmit / SessionEnd | docker compose 環境の同時起動数を、全体と案件ごとの上限 (`git config docker-lease.globalLimit` / `projectLimit`。既定は全体 1、案件は未設定なら全体と同じ) で制限する。上限に達していれば起動を止めて待ち行列に入れ、Stop hook で空きを監視して、確保できたら Claude を再開させる。待機中の保持者は 10 分で引き継ぎ可能、30 分で自動 down。セッション終了時も down する。手動操作は zsh の `dlease` | git repo 内で docker compose / `task <ns>:<target>` を実行したとき。devcontainer 内では何もしない |
+| `docker_lease.py` | PreToolUse(Bash) / Stop (asyncRewake) / UserPromptSubmit / SessionEnd | docker compose 環境の同時起動数を、全体と案件ごとの上限 (`git config docker-lease.globalLimit` / `projectLimit`。既定はどちらも 1。案件を `global` にすると全体と同じ) で制限する。上限に達していれば起動を止めて待ち行列に入れ、Stop hook で空きを監視して、確保できたら Claude を再開させる。待機中の保持者は 10 分で引き継ぎ可能、30 分で自動 down。セッション終了時も down する。手動操作は zsh の `dlease` | git repo 内で docker compose / `task <ns>:<target>` を実行したとき。devcontainer 内では何もしない |
 | `cmux_workspace_name_sync.sh` | statusline 描画のたび (`statusline_entry.sh` 経由) | Claude セッション名を cmux ワークスペース名に同期する (下記参照) | `$CMUX_WORKSPACE_ID` と `cmux` CLI と `jq` がある |
 | `statusline_entry.sh` | `settings.json` の `statusLine` | statusline の入力 JSON を「表示 (statusline.sh)」と「cmux ワークスペース名同期」に分配するエントリポイント | — |
 
@@ -142,21 +142,23 @@ worktree ごとに Claude セッションを立てると、同じ docker compose
 | キー | 意味 | 未設定のとき |
 | --- | --- | --- |
 | `docker-lease.globalLimit` | 全体で同時に起動できる環境の数 | 1 |
-| `docker-lease.projectLimit` | 1 つの案件 (リポジトリ) 内で同時に起動できる環境の数 | `globalLimit` と同じ |
+| `docker-lease.projectLimit` | 1 つの案件 (リポジトリ) 内で同時に起動できる環境の数。`global` なら `globalLimit` と同じ | 1 |
 | `docker-lease.takeoverMinutes` | 待機中の保持者から確認なしで引き継ぐまでの分数 | 10 |
 | `docker-lease.releaseMinutes` | 待機中の保持者の環境を自動で down するまでの分数 | 30 |
 
 ```sh
 git config --global docker-lease.globalLimit 2   # 全体の上限を 2 にする
 cd <案件のリポジトリ>
-git config docker-lease.projectLimit 1           # この案件は 1 つずつ
+git config docker-lease.projectLimit 2           # この案件は 2 つまで
+git config docker-lease.projectLimit global      # この案件は全体の上限まで (全体を変えると追従する)
 dlease status                                    # 今の上限・使用中の環境・待ち行列を確認
 ```
 
-案件で 2 以上にしてよいのは、worktree ごとにコンテナ名・ボリューム・ポートが分かれる
-案件だけ。compose のプロジェクト名 (`-p` や `COMPOSE_PROJECT_NAME`) が固定されている
-案件で 2 以上にすると、同じコンテナを複数の worktree が作り直し合う。
-そのような案件で `globalLimit` を 2 以上にする場合は、`projectLimit` を 1 に設定する。
+案件の上限を 2 以上 (または `global`) にしてよいのは、worktree ごとにコンテナ名・
+ボリューム・ポートが分かれる案件だけ。compose のプロジェクト名 (`-p` や
+`COMPOSE_PROJECT_NAME`) やポートが固定されている案件で上げると、同じコンテナを複数の
+worktree が作り直し合うか、ポートの衝突で起動に失敗する。並列に対応させる作業をした
+案件でだけ設定し、それ以外は未設定 (1) のままにする。
 
 ### 手で起動するとき
 

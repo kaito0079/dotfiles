@@ -6,7 +6,7 @@ worktree 単位で「保持者」を管理し、上限を超えて起動しよ�
 
 上限・時間 (git config。案件側は .git/config に入るのでコミットされない):
   docker-lease.globalLimit      全体で同時に起動できる環境の数 (既定 1)
-  docker-lease.projectLimit     1 リポジトリ内で同時に起動できる環境の数 (未設定なら globalLimit と同じ)
+  docker-lease.projectLimit     1 リポジトリ内で同時に起動できる環境の数 (既定 1。"global" なら globalLimit と同じ)
   docker-lease.takeoverMinutes  待機中の保持者から確認なしで引き継ぐまでの分数 (既定 10)
   docker-lease.releaseMinutes   待機中の保持者の環境を自動で down するまでの分数 (既定 30)
 
@@ -94,16 +94,17 @@ def locate(cwd):
 def settings(cwd):
     out = {}
     for key, default in DEFAULTS.items():
-        value = git(cwd, "config", "--get", f"docker-lease.{key}")
+        value = (git(cwd, "config", "--get", f"docker-lease.{key}") or "").strip()
+        if key == "projectLimit" and value.lower() == "global":
+            out["projectLimitGlobal"] = True
+            continue
         try:
-            out[key] = max(1, int(value)) if value else None
+            out[key] = max(1, int(value)) if value else default
         except ValueError:
-            out[key] = None
-        if out[key] is None:
             out[key] = default
-            out[f"{key}Unset"] = True
-    # 案件の上限を設定し忘れても動くよう、未設定なら全体の上限に合わせる
-    if out.get("projectLimitUnset"):
+    # 案件内の並列起動はポートやコンテナ名を分ける対応が要るので、既定は 1 にして
+    # 対応した案件だけが明示的に上げる。"global" なら全体の上限まで許す
+    if out.get("projectLimitGlobal"):
         out["projectLimit"] = out["globalLimit"]
     return out
 
@@ -577,7 +578,7 @@ def cmd_status():
     for w in downs:
         down_worktree(w)
     cfg = settings(os.getcwd())
-    project = f"{cfg['projectLimit']}" + (" (未設定のため全体の上限と同じ)" if cfg.get("projectLimitUnset") else "")
+    project = f"{cfg['projectLimit']}" + (" (global: 全体の上限と同じ)" if cfg.get("projectLimitGlobal") else "")
     print(f"全体の上限: {cfg['globalLimit']}  この場所での案件の上限: {project}  "
           f"引き継ぎ: {cfg['takeoverMinutes']} 分  自動 down: {cfg['releaseMinutes']} 分")
     print("使用中:" if holders else "使用中: なし")
