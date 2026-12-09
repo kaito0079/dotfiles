@@ -76,6 +76,7 @@ exit 0 し、失敗しても Claude Code の動作を絶対にブロックしな
 | `cmux_preview.py` | Stop (差分) / mod `md-links` のボタンから呼び出し (markdown) | 右のプレビューペインにタブを積む (下記参照) | `$CMUX_WORKSPACE_ID` と `cmux` CLI がある。差分は git repo 内かつ `cmux enable-browser` 済み |
 | `aw_insights_notice.py` | SessionStart | 新しい繰り返し作業の分析レポート (`~/.local/share/aw-insights/report-*.md`) があれば、セッションの開始時に知らせる。レポートごとに 1 回だけで、同時に起動したセッションのうち 1 つだけが知らせる (`.noticed/` に印) | レポートがある |
 | `session_end_transcript_mirror.py` | Stop | git worktree で作業中のセッションのトランスクリプトを main worktree の project dir (`~/.claude/projects/<encoded-path>/`) にミラーする。worktree 横断でセッション履歴を一覧できるようにするため | git repo 内かつ main worktree 以外 |
+| `docker_lease.py` | PreToolUse(Bash) / Stop (asyncRewake) / UserPromptSubmit / SessionEnd | docker compose 環境の同時起動数を、全体と案件ごとの上限 (`git config docker-lease.globalLimit` / `projectLimit`。既定は全体 1、案件は未設定なら全体と同じ) で制限する。上限に達していれば起動を止めて待ち行列に入れ、Stop hook で空きを監視して、確保できたら Claude を再開させる。待機中の保持者は 10 分で引き継ぎ可能、30 分で自動 down。セッション終了時も down する。手動操作は zsh の `dlease` | git repo 内で docker compose / `task <ns>:<target>` を実行したとき。devcontainer 内では何もしない |
 | `cmux_workspace_name_sync.sh` | statusline 描画のたび (`statusline_entry.sh` 経由) | Claude セッション名を cmux ワークスペース名に同期する (下記参照) | `$CMUX_WORKSPACE_ID` と `cmux` CLI と `jq` がある |
 | `statusline_entry.sh` | `settings.json` の `statusLine` | statusline の入力 JSON を「表示 (statusline.sh)」と「cmux ワークスペース名同期」に分配するエントリポイント | — |
 
@@ -113,6 +114,58 @@ exit 0 し、失敗しても Claude Code の動作を絶対にブロックしな
   別途実行する。ターミナルの URL が埋め込みブラウザに横取りされないよう、
   `cmux.json` で `browser.interceptTerminalOpenCommandInCmuxBrowser` と
   `browser.openTerminalLinksInCmuxBrowser` を `false` に固定している。
+
+## docker 環境の同時起動数の制限 (docker_lease.py)
+
+worktree ごとに Claude セッションを立てると、同じ docker compose 環境を取り合ったり、
+同時に起動して PC が重くなったりする。`docker_lease.py` は起動できる環境の数を制限し、
+空くのを待つセッションを待ち行列で管理する。
+
+### 動き
+
+- Claude が `docker compose up` や `task <ns>:up` などを実行しようとすると、PreToolUse
+  hook が枠を取る。上限に達していれば実行を止めて待ち行列に入れる
+- 待機しているセッションはターンを終える。Stop hook (asyncRewake) が空きを監視し、
+  順番が来たら枠を取ってから Claude を再開させる
+- 枠を持つセッションが応答を終えて 10 分経つと、待っている側が確認なしで引き継ぐ
+  (相手の環境は down する)。誰も待っていなくても 30 分で自動的に down する
+- 相手が作業中のときに奪いたい場合は `docker_lease.py takeover` を使う。
+  実行前に確認画面が出る
+- セッションの終了時には、その worktree の環境を down する
+- 状態は `/tmp/docker-lease/state.json` に、動作の記録は `/tmp/docker-lease/log` に残る
+
+### 上限の設定
+
+上限は git config に書く。案件側の値は `.git/config` に入るので、コミットされず、
+その案件の全 worktree で共有される。
+
+| キー | 意味 | 未設定のとき |
+| --- | --- | --- |
+| `docker-lease.globalLimit` | 全体で同時に起動できる環境の数 | 1 |
+| `docker-lease.projectLimit` | 1 つの案件 (リポジトリ) 内で同時に起動できる環境の数 | `globalLimit` と同じ |
+| `docker-lease.takeoverMinutes` | 待機中の保持者から確認なしで引き継ぐまでの分数 | 10 |
+| `docker-lease.releaseMinutes` | 待機中の保持者の環境を自動で down するまでの分数 | 30 |
+
+```sh
+git config --global docker-lease.globalLimit 2   # 全体の上限を 2 にする
+cd <案件のリポジトリ>
+git config docker-lease.projectLimit 1           # この案件は 1 つずつ
+dlease status                                    # 今の上限・使用中の環境・待ち行列を確認
+```
+
+案件で 2 以上にしてよいのは、worktree ごとにコンテナ名・ボリューム・ポートが分かれる
+案件だけ。compose のプロジェクト名 (`-p` や `COMPOSE_PROJECT_NAME`) が固定されている
+案件で 2 以上にすると、同じコンテナを複数の worktree が作り直し合う。
+そのような案件で `globalLimit` を 2 以上にする場合は、`projectLimit` を 1 に設定する。
+
+### 手で起動するとき
+
+zsh の `dlease` を通すと、Claude のセッションと同じ枠と待ち行列を使う。
+
+```sh
+dlease run task admin:up   # 上限内なら実行。使用中なら 奪う / 待つ / やめる を選ぶ
+dlease release             # 今いる worktree の環境を down して枠を返す
+```
 
 ## cmux ワークスペース名同期の仕組み
 

@@ -86,6 +86,10 @@
           {
             "type": "command",
             "command": "python3 ~/.claude/hooks/cmux_claude_status_pill.py"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/docker_lease.py hook-prompt"
           }
         ]
       }
@@ -106,6 +110,10 @@
           {
             "type": "command",
             "command": "python3 ~/.claude/hooks/cmux_claude_status_pill.py"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/docker_lease.py hook-end"
           }
         ]
       }
@@ -128,6 +136,12 @@
           {
             "type": "command",
             "command": "python3 ~/.claude/hooks/cmux_preview.py diff --if-open"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/docker_lease.py hook-stop",
+            "asyncRewake": true,
+            "timeout": 3600
           }
         ]
       }
@@ -139,6 +153,18 @@
           {
             "type": "command",
             "command": "python3 ~/.claude/hooks/cmux_todo_progress.py"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/docker_lease.py hook-pre",
+            "timeout": 600
           }
         ]
       }
