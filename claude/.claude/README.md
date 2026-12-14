@@ -6,15 +6,30 @@
 
 | ~/.claude/ 内のパス | 実体 | 管理リポジトリ |
 | --- | --- | --- |
-| `settings.json` | `claude/.claude/settings.json` | dotfiles (このリポ) |
+| `settings.json` | `claude/config/` の common + local から生成 (下記) | dotfiles (このリポ) |
 | `hooks/` | `claude/.claude/hooks/` | dotfiles (このリポ) |
-| `CLAUDE.md` | `claude/.claude/CLAUDE.md` | dotfiles (このリポ) |
+| `CLAUDE.md` | `claude/config/` の common + local から生成 (下記) | dotfiles (このリポ) |
 | `keybindings.json` | `claude/.claude/keybindings.json` | dotfiles (このリポ) |
 | `statusline.sh` | `claude/.claude/statusline.sh` | dotfiles (このリポ) |
 | `agents/` | `claude/.claude/agents/` | dotfiles (このリポ) |
 
 symlink はディレクトリ単位 (`hooks/` ごとリンク) なので、`hooks/` にファイルを
 追加すると再リンク不要で即 `~/.claude/hooks/` に現れる。
+
+## settings.json / CLAUDE.md の組み立て
+
+この 2 つは symlink ではなく、`setup/claude_config.sh` が `claude/config/` の部品から生成する。
+ローカルでもクラウドでも同じ部品を使い、環境ごとに必要なものを重ねる。
+
+| 部品 | 内容 |
+| --- | --- |
+| `config/common/` | どの環境でも使う設定 (許可リスト、会話・実装・Git の方針) |
+| `config/local/` | ローカル専用 (hook・ステータスライン・sandbox・mods・PR レビュー規約など) |
+| `config/cloud/` | クラウド専用 (トークン節約の env・effort・deny・ルール) |
+
+- ローカル: `make link` が `common + local` から作り直す。**設定を変えたら `config/` を編集して `make link`** (`~/.claude/settings.json` を直接編集しても、次の `make link` で消える。内容が変わるときは `settings.json.bak.<日時>` に退避する)
+- クラウド: `setup/cloud.sh` が、クラウド環境が置いた設定を残したまま `common + cloud` を重ねる (詳細はトップの README)
+- `settings.json` の合成: オブジェクトは再帰的に統合、配列は和集合、それ以外は環境専用が勝つ。`CLAUDE.md` は目印 (`<!-- dotfiles:begin -->`) 付きのブロックで、ブロックの外は触らない
 
 ## スキル / エージェント
 

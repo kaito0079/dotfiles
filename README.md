@@ -109,8 +109,8 @@ activitywatch/aw-insights.sh  # 今すぐ分析する (直近 14 日分。--days
 
 ## クラウド環境 (Claude Code on the web)
 
-Claude Code のクラウドセッションでも、トークン節約に効く設定だけを使えます。
-cmux / docker lease などローカル Mac 専用の hook は入れません。
+クラウドセッションでも、共通の設定とクラウド専用の設定が使えます。
+cmux / docker lease などローカル Mac 専用の設定は入りません。
 
 環境 (Settings の Environments) の **setup script** に次の 1 行を書くと、その環境を使う
 すべてのプロジェクトのセッションに `~/.claude` の設定が入ります。
@@ -119,14 +119,12 @@ cmux / docker lease などローカル Mac 専用の hook は入れません。
 git clone --depth 1 https://github.com/kaito0079/dotfiles ~/.dotfiles && bash ~/.dotfiles/setup/cloud.sh
 ```
 
-`setup/cloud.sh` が行うこと (何度実行しても同じ結果。既存の設定は残してマージします):
+設定は `claude/config/` に `common` / `local` / `cloud` で分けて置き、環境ごとに重ねます
+(`setup/claude_config.sh`。何度実行しても同じ結果)。
 
-| 反映先 | 内容 |
-| --- | --- |
-| `~/.claude/settings.json` | `cloud/settings.json` (テレメトリ等の無効化・`effortLevel: medium`・出力スタイル既定・`node_modules` 等の Read 拒否) と、`claude/.claude/settings.json` の読み取り系 `permissions.allow` |
-| `~/.claude/CLAUDE.md` | `cloud/CLAUDE.md` (トークン節約ルール) を目印付きブロックで追記・更新。ブロック外は触らない |
-| `~/.claude/agents/Explore.md` | 探索サブエージェントを haiku で動かす |
-
-- 設定を変えたいときは `cloud/` を編集して push する。新しいコンテナが作られるたびに最新が入る
-- ローカル (symlink 済みの `~/.claude`) では実行を拒否する
+- クラウド = `common + cloud`。クラウド環境が既に置いている設定は残してマージする
+- ローカル = `common + local`。`make link` が生成する。詳細は `claude/.claude/README.md`
+- クラウド専用の中身: テレメトリ等の無効化、`effortLevel: medium`、出力スタイル既定、`node_modules` 等の Read 拒否、トークン節約ルール、Explore を haiku で動かす
+- 設定を変えたいときは `claude/config/` を編集して push する。新しいコンテナが作られるたびに最新が入る
+- ローカル (symlink 済みの `~/.claude`) では `cloud.sh` は実行を拒否する
 - プラグインのスキルは入れない (スキル一覧が毎回のコンテキストに載るため)
