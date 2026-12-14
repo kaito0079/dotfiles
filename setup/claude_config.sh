@@ -95,11 +95,4 @@ awk -v b="$BEGIN" -v e="$END" '$0==b{skip=1} !skip{print} $0==e{skip=0}' "$claud
 } >> "$tmp"
 mv "$tmp" "$claude_md"
 
-# --- agents ----------------------------------------------------------------
-# ローカルは link.sh が agents/ ごと symlink する。クラウドはコピーする。
-if [ "$MODE" = cloud ]; then
-    mkdir -p "${CLAUDE_DIR}/agents"
-    cp "${REPO}/claude/.claude/agents/"*.md "${CLAUDE_DIR}/agents/"
-fi
-
 echo "  生成  ~/.claude/settings.json, ~/.claude/CLAUDE.md (${MODE})"
