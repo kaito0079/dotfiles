@@ -23,8 +23,8 @@ symlink はディレクトリ単位 (`hooks/` ごとリンク) なので、`hook
 
 | 部品 | 内容 |
 | --- | --- |
-| `config/common/` | どの環境でも使う設定 (許可リスト、会話・実装・Git の方針) |
-| `config/local/` | ローカル専用 (hook・ステータスライン・sandbox・mods・PR レビュー規約など) |
+| `config/common/` | どの環境でも使う設定 (許可リスト、会話・実装・Git・PR レビューの方針) |
+| `config/local/` | ローカル専用 (hook・ステータスライン・sandbox・mods・GraphQL 前提のレビュー手順など) |
 | `config/cloud/` | クラウド専用 (トークン節約の env・effort・deny・ルール) |
 
 - ローカル: `make link` が `common + local` から作り直す。**設定を変えたら `config/` を編集して `make link`** (`~/.claude/settings.json` を直接編集しても、次の `make link` で消える。内容が変わるときは `settings.json.bak.<日時>` に退避する)
