@@ -23,7 +23,7 @@ symlink はディレクトリ単位 (`hooks/` ごとリンク) なので、`hook
 
 | 部品 | 内容 |
 | --- | --- |
-| `config/common/` | どの環境でも使う設定 (許可リスト、会話・実装・Git・PR レビューの方針) |
+| `config/common/` | どの環境でも使う設定 (許可リスト、会話・実装・Git・PR レビュー・トークン節約の方針、不要な Read の拒否) |
 | `config/local/` | ローカル専用 (hook・ステータスライン・sandbox・mods・GraphQL 前提のレビュー手順など) |
 | `config/cloud/` | クラウド専用 (トークン節約の env・effort・deny・ルール) |
 

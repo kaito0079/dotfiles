@@ -124,7 +124,7 @@ git clone --depth 1 https://github.com/kaito0079/dotfiles ~/.dotfiles && bash ~/
 
 - クラウド = `common + cloud`。クラウド環境が既に置いている設定は残してマージする
 - ローカル = `common + local`。`make link` が生成する。詳細は `claude/.claude/README.md`
-- クラウド専用の中身: テレメトリ等の無効化、`effortLevel: medium`、出力スタイル既定、`node_modules` 等の Read 拒否、トークン節約ルール、Explore を haiku で動かす
+- クラウド専用の中身: テレメトリ・自動更新の無効化、`effortLevel: medium`、出力スタイル既定 (ローカルは `xhigh` / Explanatory)。トークン節約ルールと `node_modules` 等の Read 拒否は共通なのでローカルにも入る
 - 設定を変えたいときは `claude/config/` を編集して push する。新しいコンテナが作られるたびに最新が入る
 - ローカル (symlink 済みの `~/.claude`) では `cloud.sh` は実行を拒否する
 - プラグインのスキルは入れない (スキル一覧が毎回のコンテキストに載るため)
