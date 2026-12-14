@@ -106,3 +106,27 @@ activitywatch/aw-insights.sh  # 今すぐ分析する (直近 14 日分。--days
 
 - [Macの環境をdotfilesでセットアップしてみた改](https://zenn.dev/tsukuboshi/articles/6e82aef942d9af)
 - [Macの環境をdotfilesでセットアップしてみた \| DevelopersIO](https://dev.classmethod.jp/articles/joined-mac-dotfiles-customize/)
+
+## クラウド環境 (Claude Code on the web)
+
+Claude Code のクラウドセッションでも、トークン節約に効く設定だけを使えます。
+cmux / docker lease などローカル Mac 専用の hook は入れません。
+
+環境 (Settings の Environments) の **setup script** に次の 1 行を書くと、その環境を使う
+すべてのプロジェクトのセッションに `~/.claude` の設定が入ります。
+
+```shell
+git clone --depth 1 https://github.com/kaito0079/dotfiles ~/.dotfiles && bash ~/.dotfiles/setup/cloud.sh
+```
+
+`setup/cloud.sh` が行うこと (何度実行しても同じ結果。既存の設定は残してマージします):
+
+| 反映先 | 内容 |
+| --- | --- |
+| `~/.claude/settings.json` | `cloud/settings.json` (テレメトリ等の無効化・`effortLevel: medium`・出力スタイル既定・`node_modules` 等の Read 拒否) と、`claude/.claude/settings.json` の読み取り系 `permissions.allow` |
+| `~/.claude/CLAUDE.md` | `cloud/CLAUDE.md` (トークン節約ルール) を目印付きブロックで追記・更新。ブロック外は触らない |
+| `~/.claude/agents/Explore.md` | 探索サブエージェントを haiku で動かす |
+
+- 設定を変えたいときは `cloud/` を編集して push する。新しいコンテナが作られるたびに最新が入る
+- ローカル (symlink 済みの `~/.claude`) では実行を拒否する
+- プラグインのスキルは入れない (スキル一覧が毎回のコンテキストに載るため)
