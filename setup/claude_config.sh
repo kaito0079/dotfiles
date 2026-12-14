@@ -54,14 +54,28 @@ jq -n --argjson base "$base" \
     else b end;
   merge(merge($base; $common[0]); $env[0])
 ' > "$tmp"
-# ローカルは作り直すので、手で (または Claude Code の「常に許可」で) 変えた内容が消える。
-# 内容が変わるときだけ退避しておく。
-if [ "$MODE" = local ] && [ -f "$settings" ] && ! cmp -s "$tmp" "$settings"; then
-    backup="${settings}.bak.$(date +%Y%m%d%H%M%S)"
-    cp "$settings" "$backup"
-    echo "  退避  ~/.claude/settings.json -> ~${backup#"$HOME"} (内容が変わるため)"
+# ローカルは作り直すので、前回の生成後に手で (または Claude Code の設定変更で) 足した内容が消える。
+# 前回の生成結果 (snapshot) と今のファイルが違うときだけ、退避して差分を見せる。
+# リポジトリ側を直しただけの再生成では何も出さない。
+snapshot="${CLAUDE_DIR}/.settings.generated.json"
+if [ "$MODE" = local ] && [ -f "$settings" ]; then
+    if [ ! -f "$snapshot" ]; then
+        drift="(前回の生成結果がないため、差分は出せません)"
+    elif ! diff -q <(jq -S . "$snapshot") <(jq -S . "$settings") >/dev/null 2>&1; then
+        drift="$(diff -u --label 前回の生成結果 --label 今のファイル <(jq -S . "$snapshot") <(jq -S . "$settings") || true)"
+    else
+        drift=""
+    fi
+    if [ -n "$drift" ]; then
+        backup="${settings}.bak.$(date +%Y%m%d%H%M%S)"
+        cp "$settings" "$backup"
+        echo "⚠️  ~/.claude/settings.json に、前回の生成後の変更があります。上書きする前に ~${backup#"$HOME"} へ退避しました:"
+        echo "$drift"
+        echo "   残したい設定は claude/config/ の settings.json に移してから、もう一度 make link を実行してください。"
+    fi
 fi
 mv "$tmp" "$settings"
+[ "$MODE" = local ] && cp "$settings" "$snapshot"
 
 # --- CLAUDE.md -------------------------------------------------------------
 # 目印付きのブロックとして common + 環境専用を書く。ブロックの外 (手で足した内容など) は触らない。

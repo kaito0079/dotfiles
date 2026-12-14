@@ -27,7 +27,7 @@ symlink はディレクトリ単位 (`hooks/` ごとリンク) なので、`hook
 | `config/local/` | ローカル専用 (hook・ステータスライン・sandbox・mods・GraphQL 前提のレビュー手順など) |
 | `config/cloud/` | クラウド専用 (トークン節約の env・effort・deny・ルール) |
 
-- ローカル: `make link` が `common + local` から作り直す。**設定を変えたら `config/` を編集して `make link`** (`~/.claude/settings.json` を直接編集しても、次の `make link` で消える。内容が変わるときは `settings.json.bak.<日時>` に退避する)
+- ローカル: `make link` が `common + local` から作り直す。前回の生成後に `~/.claude/settings.json` を直接変えていた (Claude Code の設定変更を含む) 場合は、上書きする前に `settings.json.bak.<日時>` へ退避して差分を表示する。残したい設定は `config/` に移して、もう一度 `make link` を実行する。前回の生成結果は `~/.claude/.settings.generated.json` に保存している
 - クラウド: `setup/cloud.sh` が、クラウド環境が置いた設定を残したまま `common + cloud` を重ねる (詳細はトップの README)
 - `settings.json` の合成: オブジェクトは再帰的に統合、配列は和集合、それ以外は環境専用が勝つ。`CLAUDE.md` は目印 (`<!-- dotfiles:begin -->`) 付きのブロックで、ブロックの外は触らない
 
