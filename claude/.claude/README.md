@@ -68,6 +68,10 @@ make link
 | --- | --- |
 | `Explore.md` | 組み込みの Explore を `model: haiku` で動かす。既定ではメイン会話と同じモデル (Opus) で動くが、ファイル探しは単純な作業なので安いモデルで足りる (公式 docs: sub-agents#built-in-subagents)。上書きするとシステムプロンプトも置き換わるため、読み取り専用の指示と道具 (`Read, Grep, Glob, Bash`) を自前で書いている |
 
+クラウドには `agents/` を入れない。サブエージェントの一覧は起動時に読まれ、クラウドでは dotfiles の
+コピーが間に合わなかった (CLAUDE.md と settings.json は間に合う)。クラウドで使うエージェントは、
+各プロジェクトの `.claude/agents/` に置く (リポジトリに置いた `Explore.md` が組み込みを上書きすることを確認済み)。
+
 ## mod
 
 `mods/` に Claude Code の mod (hooks module で画面や挙動を拡張するプラグイン) を置く。
