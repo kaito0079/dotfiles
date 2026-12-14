@@ -128,6 +128,11 @@ for package in "${SCRIPT_DIR}"/*/ ; do
     done
 done
 
+# ~/.claude/settings.json と CLAUDE.md は、claude/config/ の共通 + ローカル専用の部品から組み立てる。
+# (クラウドは setup/cloud.sh が共通 + クラウド専用で組み立てる)
+echo "Claude Code の設定を組み立てます"
+bash "${SCRIPT_DIR}/setup/claude_config.sh" local
+
 # Claude Code のプラグイン (kaito0079/claude-plugins) を ~/.claude/skills/<プラグイン名>/ にコピーする。
 # ~/.claude/skills/ 以下に .claude-plugin/plugin.json があると、Claude Code はそのディレクトリを
 # プラグイン (<名前>@skills-dir) として読み込む。symlink にしない理由は copy_one のコメントを参照。

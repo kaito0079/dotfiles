@@ -106,3 +106,25 @@ activitywatch/aw-insights.sh  # 今すぐ分析する (直近 14 日分。--days
 
 - [Macの環境をdotfilesでセットアップしてみた改](https://zenn.dev/tsukuboshi/articles/6e82aef942d9af)
 - [Macの環境をdotfilesでセットアップしてみた \| DevelopersIO](https://dev.classmethod.jp/articles/joined-mac-dotfiles-customize/)
+
+## クラウド環境 (Claude Code on the web)
+
+クラウドセッションでも、共通の設定とクラウド専用の設定が使えます。
+cmux / docker lease などローカル Mac 専用の設定は入りません。
+
+環境 (Settings の Environments) の **setup script** に次の 1 行を書くと、その環境を使う
+すべてのプロジェクトのセッションに `~/.claude` の設定が入ります。
+
+```shell
+git clone --depth 1 https://github.com/kaito0079/dotfiles ~/.dotfiles && bash ~/.dotfiles/setup/cloud.sh
+```
+
+設定は `claude/config/` に `common` / `local` / `cloud` で分けて置き、環境ごとに重ねます
+(`setup/claude_config.sh`。何度実行しても同じ結果)。
+
+- クラウド = `common + cloud`。クラウド環境が既に置いている設定は残してマージする
+- ローカル = `common + local`。`make link` が生成する。詳細は `claude/.claude/README.md`
+- クラウド専用の中身: テレメトリ・自動更新の無効化、`effortLevel: medium`、出力スタイル既定 (ローカルは `xhigh` / Explanatory)。トークン節約ルールと `node_modules` 等の Read 拒否は共通なのでローカルにも入る
+- 設定を変えたいときは `claude/config/` を編集して push する。新しいコンテナが作られるたびに最新が入る
+- ローカル (symlink 済みの `~/.claude`) では `cloud.sh` は実行を拒否する
+- プラグインのスキルは入れない (スキル一覧が毎回のコンテキストに載るため)
