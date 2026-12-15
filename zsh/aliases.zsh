@@ -30,6 +30,7 @@ alias gstp='git stash pop'
 alias pws='pwt switch'
 alias pwsm='pwt switch 0'
 alias pwr='pwt remove'   # pwr . で今いる worktree を削除する (対象は毎回指定する)
+alias cr='claude-review'   # 今いる worktree で claude を起動して code-review スキルを実行する
 
 # Docker関連のエイリアス
 alias d='docker'

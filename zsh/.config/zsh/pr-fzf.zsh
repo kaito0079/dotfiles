@@ -3,7 +3,14 @@
 #
 # 使い方:
 #   pr-switch        PR を選択して worktree に移動 (コマンド)
-#   Ctrl+P           同上 (キーバインド)
+#   pr-switch -r     移動後に claude-review でレビューを開始する
+#   Ctrl+P           同上 (キーバインド)。fzf で Enter: 移動のみ / ctrl-r: 移動してレビュー
+#   claude-review [PR番号] (alias: cr)  今いる worktree で claude を起動し code-review スキルを実行する
+#
+# claude-review が使うスキル:
+#   - repo に .claude/skills/code-review がある → /code-review (プロジェクト版が組み込みを置き換える)
+#   - 無い → /kaito-review:code-review
+#   PR番号を省略すると gh pr view で現在のブランチの PR を引く (無ければ引数なし)
 #
 # 検索スコープ (union):
 #   - author:@me              自分が作成した PR
@@ -60,7 +67,51 @@ _pr_ensure_upstream() {
         && echo "✓ upstream を origin/$branch に設定しました"
 }
 
+# 今いる worktree で claude を起動して code-review スキルを実行する
+claude-review() {
+    local top skill pr_num="${1:-}"
+    top=$(git rev-parse --show-toplevel 2>/dev/null) || {
+        echo "エラー: git リポジトリ内で実行してください" >&2
+        return 1
+    }
+
+    if [ -f "$top/.claude/skills/code-review/SKILL.md" ]; then
+        skill="code-review"
+    else
+        skill="kaito-review:code-review"
+    fi
+
+    if [ -z "$pr_num" ]; then
+        pr_num=$(gh pr view --json number -q .number 2>/dev/null)
+    fi
+
+    echo "▶ /$skill ${pr_num:+#$pr_num}"
+    claude "/$skill${pr_num:+ $pr_num}"
+}
+
+# pr-switch [-r|--review]
 pr-switch() {
+    local review=0
+    case "${1:-}" in
+        -r|--review) review=1 ;;
+        "") ;;
+        *) echo "使い方: pr-switch [-r|--review]" >&2; return 1 ;;
+    esac
+
+    _pr-switch-run || return $?
+    [ -z "$_PR_SWITCH_PR" ] && return 0   # fzf でキャンセルされた
+
+    if [ "$review" -eq 1 ] || [ "$_PR_SWITCH_KEY" = "ctrl-r" ]; then
+        claude-review "$_PR_SWITCH_PR"
+    fi
+}
+
+# PR を選んで worktree に移動する本体。
+# 呼び出し側 (pr-switch / ZLE widget) がレビューを続けて起動できるよう、
+# 選んだ PR 番号と fzf の決定キーをグローバル変数で返す
+_pr-switch-run() {
+    typeset -g _PR_SWITCH_PR="" _PR_SWITCH_KEY=""
+
     for cmd in gh fzf ghq pwt jq git; do
         command -v $cmd >/dev/null 2>&1 || {
             echo "エラー: $cmd が見つかりません" >&2
@@ -166,16 +217,20 @@ fragment prFields on PullRequest {
 
     # preview はデフォルト非表示、? で toggle (不要な API コールを避けるため)
     # --ansi でラベルの色を反映する
-    local selected
-    selected=$(printf '%s\n' "$rows" | fzf \
+    # --expect で決定キーを 1 行目に、選択行を 2 行目に受け取る
+    local fzf_out key selected
+    fzf_out=$(printf '%s\n' "$rows" | fzf \
         --ansi \
         --delimiter=$'\t' \
         --with-nth=4 \
+        --expect=ctrl-r \
         --preview 'gh pr view {2} -R {1}' \
         --preview-window='right:60%:wrap:hidden' \
         --bind '?:toggle-preview' \
-        --header='enter: worktree / ?: preview / esc: cancel')
+        --header='enter: worktree / ctrl-r: worktree + review / ?: preview / esc: cancel')
 
+    key=$(printf '%s\n' "$fzf_out" | sed -n 1p)
+    selected=$(printf '%s\n' "$fzf_out" | sed -n 2p)
     [ -z "$selected" ] && return 0
 
     local repo_full pr_num branch kind is_fork head_oid
@@ -185,6 +240,9 @@ fragment prFields on PullRequest {
         echo "エラー: PR 情報のパースに失敗しました" >&2
         return 1
     fi
+
+    _PR_SWITCH_PR="$pr_num"
+    _PR_SWITCH_KEY="$key"
 
     # ghq path を解決。無ければ clone
     local repo_path
@@ -321,7 +379,7 @@ _pr-switch-widget() {
     # "PR 一覧を取得中..." は /dev/tty 書き込みなのでキャプチャ対象外
     local _tmpfile
     _tmpfile=$(mktemp)
-    pr-switch 2>"$_tmpfile"
+    _pr-switch-run 2>"$_tmpfile"
     local _rc=$?
     local _errs
     _errs=$(<"$_tmpfile")
@@ -330,6 +388,12 @@ _pr-switch-widget() {
     zle reset-prompt
     if [ "$_rc" -ne 0 ] && [ -n "$_errs" ]; then
         zle -M "$_errs"
+    fi
+    # widget 内では claude のような TUI を直接起動できないため、
+    # コマンドラインに claude-review を置いて通常のコマンドとして実行させる
+    if [ "$_rc" -eq 0 ] && [ -n "$_PR_SWITCH_PR" ] && [ "$_PR_SWITCH_KEY" = "ctrl-r" ]; then
+        BUFFER="claude-review $_PR_SWITCH_PR"
+        zle accept-line
     fi
     return $_rc
 }
