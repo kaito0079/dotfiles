@@ -7,7 +7,9 @@
 #   Ctrl+P           同上 (キーバインド)。fzf で Enter: 移動のみ / ctrl-r: 移動してレビュー
 #   claude-review [PR番号] (alias: cr)  今いる worktree で claude を起動し code-review スキルを実行する
 #
-# claude-review が使うスキル:
+# claude-review が使うスキル (上から順に判定):
+#   - git config claude-review.command があればそれ (スキル名と前置き引数。例: "review-helper pr")
+#     設定: git config --local claude-review.command "review-helper pr"
 #   - repo に .claude/skills/code-review がある → /code-review (プロジェクト版が組み込みを置き換える)
 #   - 無い → /kaito-review:code-review
 #   PR番号を省略すると gh pr view で現在のブランチの PR を引く (無ければ引数なし)
@@ -75,7 +77,10 @@ claude-review() {
         return 1
     }
 
-    if [ -f "$top/.claude/skills/code-review/SKILL.md" ]; then
+    skill=$(git config --get claude-review.command)
+    if [ -n "$skill" ]; then
+        :
+    elif [ -f "$top/.claude/skills/code-review/SKILL.md" ]; then
         skill="code-review"
     else
         skill="kaito-review:code-review"
